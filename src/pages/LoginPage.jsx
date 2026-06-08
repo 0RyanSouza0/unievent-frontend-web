@@ -1,26 +1,32 @@
-import { ArrowLeft, CalendarCheck, CheckCircle2, Lock, Mail, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, CheckCircle2, Lock, Mail, Moon, Sun, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import logo from '../assets/images/unieventAdminLogo.svg';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useLanguage } from '../hooks/useLanguage.js';
 import { useTheme } from '../hooks/useTheme.js';
-import { loginAdmin } from '../services/authService.js';
+import { loginAdmin, loginStudent } from '../services/authService.js';
+import { saveUserSecretary } from '../services/userSecretaryService.js';
 
-export function LoginPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
-  
+export function LoginPage({ initialMode = 'signin' }) {
+  const isInitialSignUp = initialMode === 'signup';
+  const [isSignUp, setIsSignUp] = useState(isInitialSignUp);
   const { language, setLanguage, t } = useLanguage();
   const { isLight, setTheme } = useTheme();
   const navigate = useNavigate();
   const { login } = useAuth();
 
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+
   useEffect(() => {
+    setIsSignUp(isInitialSignUp);
     setError('');
-  }, []);
+  }, [isInitialSignUp]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -28,15 +34,31 @@ export function LoginPage() {
     setIsLoading(true);
 
     try {
+      // Validações
       if (!email || !password) {
         throw new Error(t('fillAllFields') || 'Preencha todos os campos');
       }
 
-      const response = await loginAdmin(email, password);
-      const loginSuccess = login(response.user, response.token);
-      
-      if (!loginSuccess) {
-        throw new Error('Acesso negado: apenas administradores podem usar este sistema');
+      if (isSignUp) {
+        if (!name || !confirmPassword) {
+          throw new Error(t('fillAllFields') || 'Preencha todos os campos');
+        }
+        if (password !== confirmPassword) {
+          throw new Error(t('passwordsDontMatch') || 'Senhas não conferem');
+        }
+        // Cadastro via UsuarioSecretaria
+        const newUser = await saveUserSecretary({
+          nome: name,
+          email,
+          senha: password,
+        });
+        // Após cadastro, fazer login com as mesmas credenciais
+        const response = await loginAdmin(email, password);
+        login(response.user, response.token);
+      } else {
+        // Login de admin
+        const response = await loginAdmin(email, password);
+        login(response.user, response.token);
       }
 
       navigate('/home');
@@ -54,7 +76,7 @@ export function LoginPage() {
   }
 
   return (
-    <main className="auth-page auth-sign-in">
+    <main className={`auth-page ${isSignUp ? 'auth-sign-up' : 'auth-sign-in'}`}>
       <nav className="auth-topbar">
         <Link className="auth-back-link" to="/" aria-label={t('authBack')}>
           <ArrowLeft size={19} />
@@ -90,7 +112,7 @@ export function LoginPage() {
       <section className="auth-shell">
         <aside className="auth-intro">
           <span className="auth-eyebrow">UniEvent Admin</span>
-          <h1>{t('authIntroSignIn')}</h1>
+          <h1>{isSignUp ? t('authIntroSignUp') : t('authIntroSignIn')}</h1>
           <p>{t('authCopy')}</p>
 
           <div className="auth-benefits">
@@ -106,9 +128,18 @@ export function LoginPage() {
               <CalendarCheck size={24} />
             </div>
             <div>
-              <span>{t('signin')}</span>
-              <h2>{t('welcomeBack')}</h2>
+              <span>{isSignUp ? t('signup') : t('signin')}</span>
+              <h2>{isSignUp ? t('createAccount') : t('welcomeBack')}</h2>
             </div>
+          </div>
+
+          <div className="auth-mode-switch" aria-label={t('authSwitch')}>
+            <button className={!isSignUp ? 'active' : ''} type="button" onClick={() => setIsSignUp(false)}>
+              {t('enter')}
+            </button>
+            <button className={isSignUp ? 'active' : ''} type="button" onClick={() => setIsSignUp(true)}>
+              {t('register')}
+            </button>
           </div>
 
           {error && (
@@ -118,6 +149,21 @@ export function LoginPage() {
           )}
 
           <form className="auth-form" onSubmit={handleSubmit}>
+            {isSignUp ? (
+              <label className="auth-field">
+                <span>{t('fullNameShort')}</span>
+                <div>
+                  <User size={18} />
+                  <input
+                    placeholder={t('enterName')}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                  />
+                </div>
+              </label>
+            ) : null}
+
             <label className="auth-field">
               <span>{t('institutionalEmail')}</span>
               <div>
@@ -146,10 +192,26 @@ export function LoginPage() {
               </div>
             </label>
 
-            <a className="auth-forgot-link" href="#recuperar">{t('forgotPassword')}</a>
+            {isSignUp ? (
+              <label className="auth-field">
+                <span>{t('confirmPassword')}</span>
+                <div>
+                  <Lock size={18} />
+                  <input
+                    type="password"
+                    placeholder={t('confirmPasswordPlaceholder')}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              </label>
+            ) : (
+              <a className="auth-forgot-link" href="#recuperar">{t('forgotPassword')}</a>
+            )}
 
             <button className="auth-submit" type="submit" disabled={isLoading}>
-              {isLoading ? 'Aguarde...' : t('enter')}
+              {isLoading ? 'Aguarde...' : (isSignUp ? t('register') : t('enter'))}
             </button>
           </form>
         </section>
