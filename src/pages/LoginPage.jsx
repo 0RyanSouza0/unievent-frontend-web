@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext.jsx';
 import { useLanguage } from '../hooks/useLanguage.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { loginAdmin, loginStudent } from '../services/authService.js';
+import { saveUserSecretary } from '../services/userSecretaryService.js';
 
 export function LoginPage({ initialMode = 'signin' }) {
   const isInitialSignUp = initialMode === 'signup';
@@ -45,9 +46,14 @@ export function LoginPage({ initialMode = 'signin' }) {
         if (password !== confirmPassword) {
           throw new Error(t('passwordsDontMatch') || 'Senhas não conferem');
         }
-        // Cadastro é via POST /api/Aluno, não via Auth
-        // Por enquanto, vamos usar loginStudent como placeholder
-        const response = await loginStudent(email, password);
+        // Cadastro via UsuarioSecretaria
+        const newUser = await saveUserSecretary({
+          nome: name,
+          email,
+          senha: password,
+        });
+        // Após cadastro, fazer login com as mesmas credenciais
+        const response = await loginAdmin(email, password);
         login(response.user, response.token);
       } else {
         // Login de admin
