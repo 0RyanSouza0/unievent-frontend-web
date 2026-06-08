@@ -1,18 +1,19 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { PublicLayout } from '../layouts/PublicLayout.jsx';
+import { PrivateRoute } from '../components/PrivateRoute.jsx';
 import { AdminLayout } from '../layouts/AdminLayout.jsx';
-import { LandingPage } from '../pages/LandingPage.jsx';
-import { LoginPage } from '../pages/LoginPage.jsx';
+import { PublicLayout } from '../layouts/PublicLayout.jsx';
 import { CertificateFormPage } from '../pages/CertificateFormPage.jsx';
 import { CertificatesPage } from '../pages/CertificatesPage.jsx';
 import { DashboardPage } from '../pages/DashboardPage.jsx';
 import { EventFormPage } from '../pages/EventFormPage.jsx';
-import { EventsPage } from '../pages/EventsPage.jsx';
 import { EventPreviewPage } from '../pages/EventPreviewPage.jsx';
+import { EventsPage } from '../pages/EventsPage.jsx';
+import { LandingPage } from '../pages/LandingPage.jsx';
+import { LoginPage } from '../pages/LoginPage.jsx';
+import { NotFoundPage } from '../pages/NotFoundPage.jsx';
 import { PeopleManagementPage } from '../pages/PeopleManagementPage.jsx';
 import { ResponsibleFormPage } from '../pages/ResponsibleFormPage.jsx';
 import { SupportPage } from '../pages/SupportPage.jsx';
-import { NotFoundPage } from '../pages/NotFoundPage.jsx';
 
 export function AppRoutes() {
   return (
@@ -24,16 +25,16 @@ export function AppRoutes() {
       </Route>
 
       <Route element={<AdminLayout />}>
-        <Route path="/home" element={<DashboardPage />} />
-        <Route path="/eventos" element={<EventsPage />} />
-        <Route path="/eventos/novo" element={<EventFormPage mode="create" />} />
-        <Route path="/eventos/:id/editar" element={<EventFormPage mode="edit" />} />
-        <Route path="/eventos/preview" element={<EventPreviewPage />} />
-        <Route path="/responsaveis" element={<PeopleManagementPage />} />
-        <Route path="/responsaveis/novo" element={<ResponsibleFormPage />} />
-        <Route path="/certificados" element={<CertificatesPage />} />
-        <Route path="/certificados/novo" element={<CertificateFormPage />} />
-        <Route path="/suporte" element={<SupportPage />} />
+        <Route path="/home" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
+        <Route path="/eventos" element={<PrivateRoute><EventsPage /></PrivateRoute>} />
+        <Route path="/eventos/novo" element={<PrivateRoute><EventFormPage mode="create" /></PrivateRoute>} />
+        <Route path="/eventos/:id/editar" element={<PrivateRoute><EventFormPage mode="edit" /></PrivateRoute>} />
+        <Route path="/eventos/preview" element={<PrivateRoute><EventPreviewPage /></PrivateRoute>} />
+        <Route path="/responsaveis" element={<PrivateRoute><PeopleManagementPage /></PrivateRoute>} />
+        <Route path="/responsaveis/novo" element={<PrivateRoute><ResponsibleFormPage /></PrivateRoute>} />
+        <Route path="/certificados" element={<PrivateRoute><CertificatesPage /></PrivateRoute>} />
+        <Route path="/certificados/novo" element={<PrivateRoute><CertificateFormPage /></PrivateRoute>} />
+        <Route path="/suporte" element={<PrivateRoute><SupportPage /></PrivateRoute>} />
       </Route>
 
       <Route path="/index.php" element={<Navigate to="/" replace />} />

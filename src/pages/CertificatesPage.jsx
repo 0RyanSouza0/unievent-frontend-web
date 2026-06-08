@@ -1,18 +1,18 @@
 import {
-  Award,
-  CalendarDays,
-  FileText,
-  Plus,
-  Search,
-  Trash2,
-  UserRound,
+    Award,
+    CalendarDays,
+    FileText,
+    Plus,
+    Search,
+    Trash2,
+    UserRound,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AdminHeader } from "../components/navigation/AdminHeader.jsx";
 import { Modal } from "../components/ui/Modal.jsx";
 import { useLanguage } from "../hooks/useLanguage.js";
-import { listCertificates } from "../services/certificateService.js";
+import { deleteCertificate, listCertificates } from "../services/certificateService.js";
 import { listEvents } from "../services/eventService.js";
 import { formatDate, getAssetUrl } from "../utils/formatters.js";
 
@@ -22,15 +22,38 @@ export function CertificatesPage() {
   const [events, setEvents] = useState([]);
   const [search, setSearch] = useState("");
   const [certificateToDelete, setCertificateToDelete] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    listCertificates().then(setCertificates);
-    listEvents().then(setEvents);
+    loadData();
   }, []);
+
+  async function loadData() {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [certsData, eventsData] = await Promise.all([
+        listCertificates(),
+        listEvents(),
+      ]);
+      setCertificates(Array.isArray(certsData) ? certsData : []);
+      setEvents(Array.isArray(eventsData) ? eventsData : []);
+    } catch (err) {
+      setError(err.message || 'Erro ao carregar dados');
+      console.error('Erro:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  function getEventTitle(event) {
+    return event.titulo || event.title || '';
+  }
 
   const eventTitlesById = useMemo(() => {
     return events.reduce(
-      (map, event) => ({ ...map, [event.id]: event.title }),
+      (map, event) => ({ ...map, [event.id]: getEventTitle(event) }),
       {},
     );
   }, [events]);
@@ -43,24 +66,41 @@ export function CertificatesPage() {
     }
 
     return certificates.filter((certificate) => {
-      const eventTitle = eventTitlesById[certificate.eventId] || "";
+      const eventTitle = eventTitlesById[certificate.eventoId || certificate.eventId] || "";
+      const certificateText = certificate.texto || certificate.text || "";
 
       return (
-        certificate.text.toLowerCase().includes(normalizedSearch) ||
-        String(certificate.eventId).includes(normalizedSearch) ||
-        String(certificate.studentId).includes(normalizedSearch) ||
+        certificateText.toLowerCase().includes(normalizedSearch) ||
+        String(certificate.eventoId || certificate.eventId).includes(normalizedSearch) ||
+        String(certificate.alunoId || certificate.studentId).includes(normalizedSearch) ||
         eventTitle.toLowerCase().includes(normalizedSearch)
       );
     });
   }, [certificates, eventTitlesById, search]);
 
-  function confirmDelete() {
-    setCertificates((current) =>
-      current.filter(
-        (certificate) => certificate.id !== certificateToDelete.id,
-      ),
+  async function confirmDelete() {
+    try {
+      await deleteCertificate(certificateToDelete.id);
+      setCertificates((current) =>
+        current.filter(
+          (certificate) => certificate.id !== certificateToDelete.id,
+        ),
+      );
+      setCertificateToDelete(null);
+    } catch (err) {
+      setError(err.message || 'Erro ao deletar certificado');
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <>
+        <AdminHeader title={t('manageCertificates')} />
+        <main className="certificates-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+          <p>{t('loading') || 'Carregando...'}</p>
+        </main>
+      </>
     );
-    setCertificateToDelete(null);
   }
 
   return (
@@ -68,6 +108,12 @@ export function CertificatesPage() {
       <AdminHeader title={t('manageCertificates')} />
 
       <main className="certificates-page">
+        {error && (
+          <div style={{ background: '#fee2e2', color: '#991b1b', padding: '1rem', margin: '1rem', borderRadius: '0.5rem' }}>
+            {error}
+          </div>
+        )}
+
         <section className="certificates-toolbar">
           <div>
             <span className="certificates-eyebrow">{t('certificatesUniEvent')}</span>
@@ -129,22 +175,22 @@ export function CertificatesPage() {
                   <div className="certificate-card-content">
                     <span>{t('certificate')} #{certificate.id}</span>
                     <h3>
-                      {eventTitlesById[certificate.eventId] ||
-                        `${t('events')} ${certificate.eventId}`}
+                      {eventTitlesById[certificate.eventoId || certificate.eventId] ||
+                        `${t('events')} ${certificate.eventoId || certificate.eventId}`}
                     </h3>
-                    <p>{certificate.text}</p>
+                    <p>{certificate.texto || certificate.text}</p>
                     <div className="certificate-meta">
                       <small>
                         <CalendarDays size={15} />
-                        {formatDate(certificate.certificateDate, language)}
+                        {formatDate(certificate.dataCertificado || certificate.certificateDate, language)}
                       </small>
                       <small>
                         <FileText size={15} />
-                        {t('eventId')} {certificate.eventId}
+                        {t('eventId')} {certificate.eventoId || certificate.eventId}
                       </small>
                       <small>
                         <UserRound size={15} />
-                        {t('studentId')} {certificate.studentId}
+                        {t('studentId')} {certificate.alunoId || certificate.studentId}
                       </small>
                     </div>
                   </div>

@@ -1,10 +1,10 @@
 import { Pencil, Plus, Search, Trash2, UserCheck, UsersRound } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AdminHeader } from '../components/navigation/AdminHeader.jsx';
 import { Modal } from '../components/ui/Modal.jsx';
 import { useLanguage } from '../hooks/useLanguage.js';
-import { listResponsiblePeople } from '../services/responsibleService.js';
+import { deleteResponsible, listResponsiblePeople } from '../services/responsibleService.js';
 import { getAssetUrl } from '../utils/formatters.js';
 
 export function PeopleManagementPage() {
@@ -12,10 +12,26 @@ export function PeopleManagementPage() {
   const [people, setPeople] = useState([]);
   const [search, setSearch] = useState('');
   const [personToDelete, setPersonToDelete] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    listResponsiblePeople().then(setPeople);
+    loadPeople();
   }, []);
+
+  async function loadPeople() {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await listResponsiblePeople();
+      setPeople(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err.message || 'Erro ao carregar responsáveis');
+      console.error('Erro:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   const filteredPeople = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -24,12 +40,39 @@ export function PeopleManagementPage() {
       return people;
     }
 
-    return people.filter((person) => person.name.toLowerCase().includes(normalizedSearch));
+    return people.filter((person) => {
+      const name = person.nome || person.name || '';
+      return name.toLowerCase().includes(normalizedSearch);
+    });
   }, [people, search]);
 
-  function confirmDelete() {
-    setPeople((current) => current.filter((person) => person.id !== personToDelete.id));
-    setPersonToDelete(null);
+  async function confirmDelete() {
+    try {
+      await deleteResponsible(personToDelete.id);
+      setPeople((current) => current.filter((person) => person.id !== personToDelete.id));
+      setPersonToDelete(null);
+    } catch (err) {
+      setError(err.message || 'Erro ao deletar responsável');
+    }
+  }
+
+  function getPersonName(person) {
+    return person.nome || person.name || '';
+  }
+
+  function getPersonAvatar(person) {
+    return person.fotoPerfil || person.avatar || getAssetUrl('avatar-placeholder.png');
+  }
+
+  if (isLoading) {
+    return (
+      <>
+        <AdminHeader title={t('managePeople')} />
+        <main className="people-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+          <p>{t('loading') || 'Carregando...'}</p>
+        </main>
+      </>
+    );
   }
 
   return (
@@ -37,6 +80,12 @@ export function PeopleManagementPage() {
       <AdminHeader title={t('managePeople')} />
 
       <main className="people-page">
+        {error && (
+          <div style={{ background: '#fee2e2', color: '#991b1b', padding: '1rem', margin: '1rem', borderRadius: '0.5rem' }}>
+            {error}
+          </div>
+        )}
+
         <section className="people-toolbar">
           <div>
             <span className="people-eyebrow">{t('peopleTeam')}</span>
@@ -80,14 +129,14 @@ export function PeopleManagementPage() {
             <div className="people-grid">
               {filteredPeople.map((person) => (
                 <article className="person-card" key={person.id}>
-                  <img src={person.avatar} alt={person.name} />
+                  <img src={getPersonAvatar(person)} alt={getPersonName(person)} />
                   <div>
                     <span>{t('responsibleLabel')}</span>
-                    <h3>{person.name}</h3>
+                    <h3>{getPersonName(person)}</h3>
                     <p>{t('personLinked')}</p>
                   </div>
                   <div className="person-actions">
-                    <Link to="/responsaveis/novo" title={t('editResponsible')}>
+                    <Link to={`/responsaveis/novo`} title={t('editResponsible')}>
                       <Pencil size={17} />
                     </Link>
                     <button type="button" title={t('deleteResponsible')} onClick={() => setPersonToDelete(person)}>

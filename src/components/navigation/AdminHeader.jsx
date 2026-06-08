@@ -1,6 +1,7 @@
 import { ArrowLeft, Award, CalendarDays, Headphones, Home, LogOut, Moon, Sun, UsersRound } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import logoAdmin from '../../assets/images/logo3.png';
+import { useAuth } from '../../contexts/AuthContext.jsx';
 import { useLanguage } from '../../hooks/useLanguage.js';
 import { useTheme } from '../../hooks/useTheme.js';
 
@@ -15,6 +16,13 @@ const adminLinks = [
 export function AdminHeader({ title, backTo = '/home', greeting, actions }) {
   const { language, setLanguage, t } = useLanguage();
   const { isLight, setTheme } = useTheme();
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    logout();
+    navigate('/login');
+  }
 
   return (
     <header className="admin-header">
@@ -58,10 +66,10 @@ export function AdminHeader({ title, backTo = '/home', greeting, actions }) {
             <span>{t('back')}</span>
           </Link>
         ) : (
-          <Link className="back-link" to="/login">
+          <button className="back-link" type="button" onClick={handleLogout} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <LogOut size={18} />
             <span>{t('logout')}</span>
-          </Link>
+          </button>
         )}
       </div>
     </header>

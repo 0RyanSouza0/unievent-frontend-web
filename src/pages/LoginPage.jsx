@@ -1,9 +1,11 @@
 import { ArrowLeft, CalendarCheck, CheckCircle2, Lock, Mail, Moon, Sun, User } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import logo from '../assets/images/unieventAdminLogo.svg';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import { useLanguage } from '../hooks/useLanguage.js';
 import { useTheme } from '../hooks/useTheme.js';
+import { loginAdmin, loginStudent } from '../services/authService.js';
 
 export function LoginPage({ initialMode = 'signin' }) {
   const isInitialSignUp = initialMode === 'signup';
@@ -11,14 +13,56 @@ export function LoginPage({ initialMode = 'signin' }) {
   const { language, setLanguage, t } = useLanguage();
   const { isLight, setTheme } = useTheme();
   const navigate = useNavigate();
+  const { login } = useAuth();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     setIsSignUp(isInitialSignUp);
+    setError('');
   }, [isInitialSignUp]);
 
-  function submit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    navigate('/home');
+    setError('');
+    setIsLoading(true);
+
+    try {
+      // Validações
+      if (!email || !password) {
+        throw new Error(t('fillAllFields') || 'Preencha todos os campos');
+      }
+
+      if (isSignUp) {
+        if (!name || !confirmPassword) {
+          throw new Error(t('fillAllFields') || 'Preencha todos os campos');
+        }
+        if (password !== confirmPassword) {
+          throw new Error(t('passwordsDontMatch') || 'Senhas não conferem');
+        }
+        // Cadastro é via POST /api/Aluno, não via Auth
+        // Por enquanto, vamos usar loginStudent como placeholder
+        const response = await loginStudent(email, password);
+        login(response.user, response.token);
+      } else {
+        // Login de admin
+        const response = await loginAdmin(email, password);
+        login(response.user, response.token);
+      }
+
+      navigate('/home');
+    } catch (err) {
+      const message = err.message || 'Erro ao fazer login';
+      setError(message);
+      console.error('Erro de autenticação:', err);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   function toggleTheme() {
@@ -92,13 +136,24 @@ export function LoginPage({ initialMode = 'signin' }) {
             </button>
           </div>
 
-          <form className="auth-form" onSubmit={submit}>
+          {error && (
+            <div className="auth-error-message" style={{ color: '#dc2626', marginBottom: '1rem', textAlign: 'center', fontSize: '0.875rem' }}>
+              {error}
+            </div>
+          )}
+
+          <form className="auth-form" onSubmit={handleSubmit}>
             {isSignUp ? (
               <label className="auth-field">
                 <span>{t('fullNameShort')}</span>
                 <div>
                   <User size={18} />
-                  <input placeholder={t('enterName')} required />
+                  <input
+                    placeholder={t('enterName')}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                  />
                 </div>
               </label>
             ) : null}
@@ -107,7 +162,13 @@ export function LoginPage({ initialMode = 'signin' }) {
               <span>{t('institutionalEmail')}</span>
               <div>
                 <Mail size={18} />
-                <input type="email" placeholder="nome@fatec.sp.gov.br" required />
+                <input
+                  type="email"
+                  placeholder="nome@fatec.sp.gov.br"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
               </div>
             </label>
 
@@ -115,7 +176,13 @@ export function LoginPage({ initialMode = 'signin' }) {
               <span>{t('password')}</span>
               <div>
                 <Lock size={18} />
-                <input type="password" placeholder={t('enterPassword')} required />
+                <input
+                  type="password"
+                  placeholder={t('enterPassword')}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
               </div>
             </label>
 
@@ -124,15 +191,21 @@ export function LoginPage({ initialMode = 'signin' }) {
                 <span>{t('confirmPassword')}</span>
                 <div>
                   <Lock size={18} />
-                  <input type="password" placeholder={t('confirmPasswordPlaceholder')} required />
+                  <input
+                    type="password"
+                    placeholder={t('confirmPasswordPlaceholder')}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                  />
                 </div>
               </label>
             ) : (
               <a className="auth-forgot-link" href="#recuperar">{t('forgotPassword')}</a>
             )}
 
-            <button className="auth-submit" type="submit">
-              {isSignUp ? t('register') : t('enter')}
+            <button className="auth-submit" type="submit" disabled={isLoading}>
+              {isLoading ? 'Aguarde...' : (isSignUp ? t('register') : t('enter'))}
             </button>
           </form>
         </section>

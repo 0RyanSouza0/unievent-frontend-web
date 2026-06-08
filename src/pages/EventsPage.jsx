@@ -1,11 +1,11 @@
-import { CalendarDays, Eye, Plus, Search, Tags, Ticket, Trash2, UsersRound, Pencil } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { CalendarDays, Eye, Pencil, Plus, Search, Tags, Ticket, Trash2, UsersRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AdminHeader } from '../components/navigation/AdminHeader.jsx';
 import { DataTable } from '../components/tables/DataTable.jsx';
 import { Modal } from '../components/ui/Modal.jsx';
 import { useLanguage } from '../hooks/useLanguage.js';
-import { listEvents } from '../services/eventService.js';
+import { deleteEvent, listEvents } from '../services/eventService.js';
 import { formatDate, getAssetUrl } from '../utils/formatters.js';
 
 export function EventsPage() {
@@ -13,10 +13,26 @@ export function EventsPage() {
   const [rows, setRows] = useState([]);
   const [eventToDelete, setEventToDelete] = useState(null);
   const [search, setSearch] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    listEvents().then(setRows);
+    loadEvents();
   }, []);
+
+  async function loadEvents() {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const events = await listEvents();
+      setRows(Array.isArray(events) ? events : []);
+    } catch (err) {
+      setError(err.message || 'Erro ao carregar eventos');
+      console.error('Erro:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   const filteredRows = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -26,16 +42,20 @@ export function EventsPage() {
     }
 
     return rows.filter((event) => (
-      event.title.toLowerCase().includes(normalizedSearch)
-      || event.responsible.toLowerCase().includes(normalizedSearch)
-      || event.category.toLowerCase().includes(normalizedSearch)
-      || event.description.toLowerCase().includes(normalizedSearch)
+      event.titulo?.toLowerCase().includes(normalizedSearch) ||
+      event.title?.toLowerCase().includes(normalizedSearch) ||
+      event.responsavel?.toLowerCase().includes(normalizedSearch) ||
+      event.responsible?.toLowerCase().includes(normalizedSearch) ||
+      event.categoria?.toLowerCase().includes(normalizedSearch) ||
+      event.category?.toLowerCase().includes(normalizedSearch) ||
+      event.descricao?.toLowerCase().includes(normalizedSearch) ||
+      event.description?.toLowerCase().includes(normalizedSearch)
     ));
   }, [rows, search]);
 
   const summary = useMemo(() => {
-    const categories = new Set(rows.map((event) => event.category));
-    const totalCapacity = rows.reduce((total, event) => total + Number(event.capacity || 0), 0);
+    const categories = new Set(rows.map((event) => event.categoria || event.category));
+    const totalCapacity = rows.reduce((total, event) => total + Number(event.capacidade || event.capacity || 0), 0);
 
     return [
       { label: t('events'), value: rows.length, icon: CalendarDays },
@@ -56,16 +76,51 @@ export function EventsPage() {
     return labels[category] || category;
   }
 
+  function getEventTitle(event) {
+    return event.titulo || event.title || '';
+  }
+
+  function getEventResponsible(event) {
+    return event.responsavel || event.responsible || '';
+  }
+
+  function getEventCategory(event) {
+    return event.categoria || event.category || '';
+  }
+
+  function getEventDate(event) {
+    return event.data || event.date || '';
+  }
+
+  function getEventTime(event) {
+    return event.hora || event.time || '';
+  }
+
+  function getEventImage(event) {
+    return event.imagem || event.image || '';
+  }
+
+  function getEventDescription(event) {
+    return event.descricao || event.description || '';
+  }
+
+  function getEventCapacity(event) {
+    return event.capacidade || event.capacity || 0;
+  }
+
   const columns = useMemo(() => [
     { key: 'id', label: 'ID' },
-    { key: 'title', label: t('title') },
-    { key: 'responsible', label: t('responsible') },
-    { key: 'category', label: t('eventType'), render: (row) => getCategoryLabel(row.category) },
-    { key: 'date', label: t('date'), render: (row) => formatDate(row.date, language) },
-    { key: 'time', label: t('time') },
-    { key: 'image', label: t('image'), render: (row) => <img className="table-image" src={row.image} alt="" /> },
-    { key: 'description', label: t('description'), render: (row) => <span className="event-description-cell">{row.description}</span> },
-    { key: 'capacity', label: t('capacity') },
+    { key: 'titulo', label: t('title'), render: (row) => getEventTitle(row) },
+    { key: 'responsavel', label: t('responsible'), render: (row) => getEventResponsible(row) },
+    { key: 'categoria', label: t('eventType'), render: (row) => getCategoryLabel(getEventCategory(row)) },
+    { key: 'data', label: t('date'), render: (row) => formatDate(getEventDate(row), language) },
+    { key: 'hora', label: t('time'), render: (row) => getEventTime(row) },
+    { key: 'imagem', label: t('image'), render: (row) => {
+      const img = getEventImage(row);
+      return img ? <img className="table-image" src={img} alt="" /> : '-';
+    } },
+    { key: 'descricao', label: t('description'), render: (row) => <span className="event-description-cell">{getEventDescription(row)}</span> },
+    { key: 'capacidade', label: t('capacity'), render: (row) => getEventCapacity(row) },
     {
       key: 'actions',
       label: t('actions'),
@@ -79,15 +134,37 @@ export function EventsPage() {
     },
   ], [language, t]);
 
-  function confirmDelete() {
-    setRows((current) => current.filter((event) => event.id !== eventToDelete.id));
-    setEventToDelete(null);
+  async function confirmDelete() {
+    try {
+      await deleteEvent(eventToDelete.id);
+      setRows((current) => current.filter((event) => event.id !== eventToDelete.id));
+      setEventToDelete(null);
+    } catch (err) {
+      setError(err.message || 'Erro ao deletar evento');
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <>
+        <AdminHeader title={t('eventsListTitle')} />
+        <main className="events-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+          <p>{t('loading') || 'Carregando...'}</p>
+        </main>
+      </>
+    );
   }
 
   return (
     <>
       <AdminHeader title={t('eventsListTitle')} />
       <main className="events-page">
+        {error && (
+          <div style={{ background: '#fee2e2', color: '#991b1b', padding: '1rem', margin: '1rem', borderRadius: '0.5rem' }}>
+            {error}
+          </div>
+        )}
+
         <section className="events-toolbar">
           <div>
             <span className="events-eyebrow">{t('eventsRegistered')}</span>
