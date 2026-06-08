@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 const AuthContext = createContext(null);
+const ADMIN_ROLE = 'UsuarioSecretaria';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -15,8 +16,19 @@ export function AuthProvider({ children }) {
 
     if (storedToken && storedUser) {
       try {
+        const parsedUser = JSON.parse(storedUser);
+        
+        // Validar que é um UsuarioSecretaria
+        if (parsedUser.tipoUsuario !== ADMIN_ROLE) {
+          localStorage.removeItem('authToken');
+          localStorage.removeItem('authUser');
+          setError('Acesso negado: apenas administradores podem usar este sistema');
+          setIsLoading(false);
+          return;
+        }
+
         setToken(storedToken);
-        setUser(JSON.parse(storedUser));
+        setUser(parsedUser);
       } catch (err) {
         localStorage.removeItem('authToken');
         localStorage.removeItem('authUser');
@@ -29,11 +41,18 @@ export function AuthProvider({ children }) {
 
   // Fazer login
   const login = (userData, authToken) => {
+    // Validar que é um UsuarioSecretaria
+    if (userData.tipoUsuario !== ADMIN_ROLE) {
+      setError('Acesso negado: apenas administradores podem usar este sistema');
+      return false;
+    }
+
     setUser(userData);
     setToken(authToken);
     localStorage.setItem('authToken', authToken);
     localStorage.setItem('authUser', JSON.stringify(userData));
     setError(null);
+    return true;
   };
 
   // Fazer logout
@@ -45,7 +64,7 @@ export function AuthProvider({ children }) {
     setError(null);
   };
 
-  const isAuthenticated = !!token && !!user;
+  const isAuthenticated = !!token && !!user && user.tipoUsuario === ADMIN_ROLE;
 
   const value = useMemo(() => ({
     user,

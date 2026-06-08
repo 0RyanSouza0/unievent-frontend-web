@@ -1,26 +1,24 @@
 import { request } from './apiClient.js';
 
+const ADMIN_ROLE = 'UsuarioSecretaria';
+
 export async function loginAdmin(email, password) {
   const response = await request('/Auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
 
-  return {
-    user: response.usuario || response.data?.usuario,
-    token: response.token || response.data?.token,
-  };
-}
+  const user = response.usuario || response.data?.usuario;
+  const token = response.token || response.data?.token;
 
-export async function loginStudent(email, password) {
-  const response = await request('/Auth/login-aluno', {
-    method: 'POST',
-    body: JSON.stringify({ email, password }),
-  });
+  // Validar que é um UsuarioSecretaria
+  if (user && user.tipoUsuario !== ADMIN_ROLE) {
+    throw new Error('Apenas administradores (UsuarioSecretaria) podem acessar este sistema');
+  }
 
   return {
-    user: response.usuario || response.data?.usuario,
-    token: response.token || response.data?.token,
+    user,
+    token,
   };
 }
 
@@ -37,4 +35,8 @@ export function getStoredToken() {
 export function getStoredUser() {
   const user = localStorage.getItem('authUser');
   return user ? JSON.parse(user) : null;
+}
+
+export function isUserAdmin(user) {
+  return user && user.tipoUsuario === ADMIN_ROLE;
 }

@@ -21,7 +21,6 @@ export function AppRoutes() {
       <Route element={<PublicLayout />}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/cadastro" element={<LoginPage initialMode="signup" />} />
       </Route>
 
       <Route element={<AdminLayout />}>
