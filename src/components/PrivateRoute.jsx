@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext.jsx';
+import { isUserSecretary } from '../services/authService.js';
 
 export function PrivateRoute({ children }) {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -12,7 +13,7 @@ export function PrivateRoute({ children }) {
     );
   }
 
-  if (!isAuthenticated || !user?.tipoUsuario === 'UsuarioSecretaria') {
+  if (!isAuthenticated || !isUserSecretary(user)) {
     return <Navigate to="/login" replace />;
   }
 

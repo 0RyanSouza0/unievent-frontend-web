@@ -1,11 +1,42 @@
 import { request } from './apiClient.js';
 
+function unwrapResponse(response) {
+  return response?.data || response;
+}
+
+function buildStudentFormData(payload) {
+  if (payload instanceof FormData) {
+    return payload;
+  }
+
+  const formData = new FormData();
+  const fields = {
+    Nome: payload.nome || payload.name,
+    Senha: payload.senha || payload.password,
+    Email: payload.email,
+    DataNascimento: payload.dataNascimento || payload.birthDate,
+  };
+
+  Object.entries(fields).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      formData.append(key, value);
+    }
+  });
+
+  const photo = payload.fotoPerfil || payload.profilePhoto;
+  if (photo instanceof File) {
+    formData.append('FotoPerfil', photo);
+  }
+
+  return formData;
+}
+
 export async function listStudents() {
   try {
     const response = await request('/Aluno', {
       method: 'GET',
     });
-    return response.data || response;
+    return unwrapResponse(response);
   } catch (error) {
     console.error('Erro ao listar alunos:', error);
     throw error;
@@ -17,7 +48,7 @@ export async function getStudentById(id) {
     const response = await request(`/Aluno/${id}`, {
       method: 'GET',
     });
-    return response.data || response;
+    return unwrapResponse(response);
   } catch (error) {
     console.error(`Erro ao carregar aluno ${id}:`, error);
     throw error;
@@ -32,11 +63,10 @@ export async function saveStudent(payload) {
 
     const response = await request(endpoint, {
       method,
-      body: payload instanceof FormData ? payload : JSON.stringify(payload),
-      headers: payload instanceof FormData ? {} : { 'Content-Type': 'application/json' },
+      body: buildStudentFormData(payload),
     });
 
-    return response.data || response;
+    return unwrapResponse(response);
   } catch (error) {
     console.error('Erro ao salvar aluno:', error);
     throw error;

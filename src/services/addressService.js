@@ -1,11 +1,15 @@
 import { request } from './apiClient.js';
 
+function unwrapResponse(response) {
+  return response?.data || response;
+}
+
 export async function listAddresses() {
   try {
     const response = await request('/Endereco', {
       method: 'GET',
     });
-    return response.data || response;
+    return unwrapResponse(response);
   } catch (error) {
     console.error('Erro ao listar endereços:', error);
     throw error;
@@ -17,7 +21,7 @@ export async function getAddressById(id) {
     const response = await request(`/Endereco/${id}`, {
       method: 'GET',
     });
-    return response.data || response;
+    return unwrapResponse(response);
   } catch (error) {
     console.error(`Erro ao carregar endereço ${id}:`, error);
     throw error;
@@ -31,7 +35,7 @@ export async function createAddress(payload) {
       body: JSON.stringify(payload),
       headers: { 'Content-Type': 'application/json' },
     });
-    return response.data || response;
+    return unwrapResponse(response);
   } catch (error) {
     console.error('Erro ao criar endereço:', error);
     throw error;
@@ -45,7 +49,7 @@ export async function updateAddress(id, payload) {
       body: JSON.stringify(payload),
       headers: { 'Content-Type': 'application/json' },
     });
-    return response.data || response;
+    return unwrapResponse(response);
   } catch (error) {
     console.error(`Erro ao atualizar endereço ${id}:`, error);
     throw error;

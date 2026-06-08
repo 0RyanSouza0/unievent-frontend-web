@@ -3914,7 +3914,13 @@ body.light-mode .certificate-editor-page {
   font-weight: 700;
 }
 
-.certificate-card > button {
+.certificate-card-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.certificate-card-actions > a,
+.certificate-card-actions > button {
   width: 38px;
   height: 38px;
   display: grid;
@@ -3925,7 +3931,8 @@ body.light-mode .certificate-editor-page {
   color: var(--cert-text);
 }
 
-.certificate-card > button:hover {
+.certificate-card-actions > a:hover,
+.certificate-card-actions > button:hover {
   border-color: var(--primary-orange);
   color: var(--primary-orange);
 }
@@ -4136,7 +4143,7 @@ body.light-mode .certificate-editor-page {
     grid-template-columns: 1fr;
   }
 
-  .certificate-card > button {
+  .certificate-card-actions {
     justify-self: end;
   }
 

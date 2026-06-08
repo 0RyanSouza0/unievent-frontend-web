@@ -4,6 +4,7 @@ import { CalendarPlus, ImagePlus, UsersRound } from 'lucide-react';
 import { AdminHeader } from '../components/navigation/AdminHeader.jsx';
 import { EventForm } from '../components/forms/EventForm.jsx';
 import { Modal } from '../components/ui/Modal.jsx';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import { useLanguage } from '../hooks/useLanguage.js';
 import { getEventById, saveEvent } from '../services/eventService.js';
 import { listResponsiblePeople } from '../services/responsibleService.js';
@@ -11,27 +12,86 @@ import { getAssetUrl } from '../utils/formatters.js';
 
 export function EventFormPage({ mode }) {
   const { t } = useLanguage();
+  const { logout } = useAuth();
   const { id } = useParams();
   const navigate = useNavigate();
+  const isEdit = mode === 'edit';
   const [event, setEvent] = useState(null);
   const [responsiblePeople, setResponsiblePeople] = useState([]);
   const [modal, setModal] = useState(null);
-  const isEdit = mode === 'edit';
+  const [isLoading, setIsLoading] = useState(isEdit);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    listResponsiblePeople().then(setResponsiblePeople);
-    if (isEdit) getEventById(id).then(setEvent);
+    let isMounted = true;
+
+    async function loadFormData() {
+      setIsLoading(true);
+      setError('');
+
+      try {
+        const [people, eventData] = await Promise.all([
+          listResponsiblePeople(),
+          isEdit ? getEventById(id) : Promise.resolve(null),
+        ]);
+
+        if (!isMounted) return;
+
+        setResponsiblePeople(Array.isArray(people) ? people : []);
+        if (isEdit) {
+          setEvent(eventData);
+        }
+      } catch (err) {
+        if (!isMounted) return;
+        if (err.status === 401) {
+          logout();
+          navigate('/login', { replace: true });
+          return;
+        }
+        setError(err.message || 'Erro ao carregar dados do evento');
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadFormData();
+
+    return () => {
+      isMounted = false;
+    };
   }, [id, isEdit]);
 
   async function handleSubmit(payload) {
-    await saveEvent(payload);
-    setModal({
-      title: isEdit ? t('updateEvent') : t('createEvent'),
-      message: isEdit ? t('eventUpdated') : t('eventCreated'),
-    });
+    setError('');
+
+    try {
+      await saveEvent(payload);
+      setModal({
+        title: isEdit ? t('updateEvent') : t('createEvent'),
+        message: isEdit ? t('eventUpdated') : t('eventCreated'),
+      });
+    } catch (err) {
+      if (err.status === 401) {
+        logout();
+        navigate('/login', { replace: true });
+        return;
+      }
+      setError(err.message || 'Erro ao salvar evento');
+    }
   }
 
-  if (isEdit && !event) return null;
+  if (isLoading) {
+    return (
+      <>
+        <AdminHeader title={isEdit ? t('updateEvent') : t('createEvent')} backTo="/eventos" />
+        <main className="event-editor-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+          <p>{t('loading') || 'Carregando...'}</p>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
@@ -69,12 +129,20 @@ export function EventFormPage({ mode }) {
             <p>{isEdit ? t('reviewBeforeSave') : t('fieldsAppear')}</p>
           </div>
 
-          <EventForm
-            event={event}
-            responsiblePeople={responsiblePeople}
-            submitLabel={isEdit ? t('updateEvent') : t('createEvent')}
-            onSubmit={handleSubmit}
-          />
+          {error ? (
+            <div style={{ background: '#fee2e2', color: '#991b1b', padding: '1rem', marginBottom: '1rem', borderRadius: '0.5rem' }}>
+              {error}
+            </div>
+          ) : null}
+
+          {isEdit && !event ? null : (
+            <EventForm
+              event={event}
+              responsiblePeople={responsiblePeople}
+              submitLabel={isEdit ? t('updateEvent') : t('createEvent')}
+              onSubmit={handleSubmit}
+            />
+          )}
         </section>
       </main>
       <Modal

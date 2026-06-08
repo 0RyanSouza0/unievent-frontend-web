@@ -1,12 +1,15 @@
-import { Award, CalendarDays, FileText, UserRound } from "lucide-react";
+import { Award, CalendarDays, FileText } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { FormField } from "../components/forms/FormField.jsx";
 import { AdminHeader } from "../components/navigation/AdminHeader.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { Modal } from "../components/ui/Modal.jsx";
 import { useLanguage } from "../hooks/useLanguage.js";
-import { saveCertificate } from "../services/certificateService.js";
+import {
+  getCertificateById,
+  saveCertificate,
+} from "../services/certificateService.js";
 import { listEvents } from "../services/eventService.js";
 import { getAssetUrl } from "../utils/formatters.js";
 
@@ -14,19 +17,61 @@ const initialForm = {
   certificateDate: "",
   text: "",
   eventId: "",
-  studentId: "",
 };
 
-export function CertificateFormPage() {
+export function CertificateFormPage({ mode = "create" }) {
   const { t } = useLanguage();
+  const { id } = useParams();
   const [form, setForm] = useState(initialForm);
   const [events, setEvents] = useState([]);
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(mode === "edit");
   const navigate = useNavigate();
+  const isEdit = mode === "edit";
 
+  const selectedEvent = events.find((e) => e.id === Number(form.eventId));
   useEffect(() => {
-    listEvents().then(setEvents);
-  }, []);
+    let isMounted = true;
+
+    async function loadFormData() {
+      setIsLoading(true);
+      setError("");
+
+      try {
+        const [eventsData, certificate] = await Promise.all([
+          listEvents(),
+          isEdit ? getCertificateById(id) : Promise.resolve(null),
+        ]);
+
+        if (!isMounted) return;
+
+        setEvents(Array.isArray(eventsData) ? eventsData : []);
+
+        if (isEdit && certificate) {
+          setForm({
+            certificateDate: String(certificate.certificateDate || "").slice(0, 10),
+            text: certificate.text || "",
+            eventId: certificate.eventId ? String(certificate.eventId) : "",
+          });
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message || "Erro ao carregar certificado");
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadFormData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id, isEdit]);
 
   function updateField(name, value) {
     setForm((current) => ({ ...current, [name]: value }));
@@ -34,37 +79,52 @@ export function CertificateFormPage() {
 
   async function submit(event) {
     event.preventDefault();
-    await saveCertificate(form);
-    setOpen(true);
+    setError("");
+
+    try {
+      await saveCertificate({ ...form, id: isEdit ? id : undefined });
+      setOpen(true);
+    } catch (err) {
+      setError(err.message || "Erro ao salvar certificado");
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <>
+        <AdminHeader title={isEdit ? t("edit") : t("createCertificate")} backTo="/certificados" />
+        <main className="certificate-editor-page" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
+          <p>{t("loading") || "Carregando..."}</p>
+        </main>
+      </>
+    );
   }
 
   return (
     <>
-      <AdminHeader title={t('createCertificate')} backTo="/certificados" />
+      <AdminHeader title={isEdit ? t("edit") : t("createCertificate")} backTo="/certificados" />
 
       <main className="certificate-editor-page">
         <section className="certificate-editor-hero">
           <div>
-            <span className="certificate-editor-eyebrow">{t('certificateNewEyebrow')}</span>
-            <h1>{t('certificateNewTitle')}</h1>
-            <p>{t('certificateNewCopy')}</p>
+            <span className="certificate-editor-eyebrow">
+              {t("certificateNewEyebrow")}
+            </span>
+            <h1>{t("certificateNewTitle")}</h1>
+            <p>{t("certificateNewCopy")}</p>
           </div>
 
           <div
             className="certificate-editor-notes"
-            aria-label={t('certificateFields')}
+            aria-label={t("certificateFields")}
           >
             <article>
               <CalendarDays size={20} />
-              <span>{t('certificateDate')}</span>
+              <span>{t("certificateDate")}</span>
             </article>
             <article>
               <FileText size={20} />
-              <span>{t('eventId')}</span>
-            </article>
-            <article>
-              <UserRound size={20} />
-              <span>{t('studentId')}</span>
+              <span>{t("eventId")}</span>
             </article>
           </div>
         </section>
@@ -72,15 +132,24 @@ export function CertificateFormPage() {
         <section className="certificate-editor-card">
           <div className="certificate-editor-card-header">
             <div>
-              <span>{t('form')}</span>
-              <h2>{t('certificateData')}</h2>
+              <span>{t("form")}</span>
+              <h2>{t("certificateData")}</h2>
             </div>
-            <p>{t('certificateHint')}</p>
+            <p>{t("certificateHint")}</p>
           </div>
 
           <form className="certificate-form" onSubmit={submit}>
+            {error ? (
+              <div
+                className="auth-error-message"
+                style={{ color: "#dc2626", marginBottom: "1rem" }}
+              >
+                {error}
+              </div>
+            ) : null}
+
             <div className="certificate-form-grid">
-              <FormField label={t('certificateDate')}>
+              <FormField label={t("certificateDate")}>
                 <input
                   type="date"
                   value={form.certificateDate}
@@ -91,7 +160,7 @@ export function CertificateFormPage() {
                 />
               </FormField>
 
-              <FormField label={t('eventId')}>
+              <FormField label={t("eventId")}>
                 <select
                   value={form.eventId}
                   onChange={(event) =>
@@ -99,7 +168,7 @@ export function CertificateFormPage() {
                   }
                   required
                 >
-                  <option value="">{t('selectEvent')}</option>
+                  <option value="">{t("selectEvent")}</option>
                   {events.map((event) => (
                     <option key={event.id} value={event.id}>
                       #{event.id} - {event.title}
@@ -107,21 +176,9 @@ export function CertificateFormPage() {
                   ))}
                 </select>
               </FormField>
-              <FormField label={t('studentId')}>
-                <input
-                  type="number"
-                  min="1"
-                  placeholder="Ex: 1024"
-                  value={form.studentId}
-                  onChange={(event) =>
-                    updateField("studentId", event.target.value)
-                  }
-                  required
-                />
-              </FormField>
-              <FormField label={t('message')}>
+              <FormField label={t("message")}>
                 <textarea
-                  placeholder={t('certificateTextPlaceholder')}
+                  placeholder={t("certificateTextPlaceholder")}
                   value={form.text}
                   onChange={(event) => updateField("text", event.target.value)}
                   required
@@ -131,18 +188,15 @@ export function CertificateFormPage() {
 
             <div className="certificate-preview-card">
               <Award size={34} />
-              <span>{t('certificatePreview')}</span>
-              <h3>
-                {form.eventId
-                  ? `${t('events')} #${form.eventId}`
-                  : t('eventNotSelected')}
-              </h3>
-              <p>{form.text || t('certificateTextFallback')}</p>
-              <small>{form.studentId ? `${t('studentId')} ${form.studentId}` : t('studentId')}</small>
+              <span>{t("certificatePreview")}</span>
+              <h3>{selectedEvent?.nome ?? t("eventNotSelected")}</h3>
+              <p>{form.text || t("certificateTextFallback")}</p>
             </div>
 
             <div className="certificate-form-actions">
-              <Button type="submit">{t('createCertificate')}</Button>
+              <Button type="submit">
+                {isEdit ? t("edit") : t("createCertificate")}
+              </Button>
             </div>
           </form>
         </section>
@@ -150,10 +204,12 @@ export function CertificateFormPage() {
 
       <Modal
         open={open}
-        title={t('createCertificate')}
-        message={t('certificateCreated')}
+        title={isEdit ? t("edit") : t("createCertificate")}
+        message={
+          isEdit ? "Certificado atualizado com sucesso." : t("certificateCreated")
+        }
         image={getAssetUrl("emoteAcess.png")}
-        confirmText={t('ok')}
+        confirmText={t("ok")}
         onClose={() => navigate("/certificados")}
         onConfirm={() => navigate("/certificados")}
       />

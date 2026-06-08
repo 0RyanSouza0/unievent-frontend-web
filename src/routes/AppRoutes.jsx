@@ -4,6 +4,7 @@ import { AdminLayout } from '../layouts/AdminLayout.jsx';
 import { PublicLayout } from '../layouts/PublicLayout.jsx';
 import { CertificateFormPage } from '../pages/CertificateFormPage.jsx';
 import { CertificatesPage } from '../pages/CertificatesPage.jsx';
+import { ConfirmEmailPage } from '../pages/ConfirmEmailPage.jsx';
 import { DashboardPage } from '../pages/DashboardPage.jsx';
 import { EventFormPage } from '../pages/EventFormPage.jsx';
 import { EventPreviewPage } from '../pages/EventPreviewPage.jsx';
@@ -21,6 +22,7 @@ export function AppRoutes() {
       <Route element={<PublicLayout />}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/confirmar-email" element={<ConfirmEmailPage />} />
       </Route>
 
       <Route element={<AdminLayout />}>
@@ -31,8 +33,10 @@ export function AppRoutes() {
         <Route path="/eventos/preview" element={<PrivateRoute><EventPreviewPage /></PrivateRoute>} />
         <Route path="/responsaveis" element={<PrivateRoute><PeopleManagementPage /></PrivateRoute>} />
         <Route path="/responsaveis/novo" element={<PrivateRoute><ResponsibleFormPage /></PrivateRoute>} />
+        <Route path="/responsaveis/:id/editar" element={<PrivateRoute><ResponsibleFormPage mode="edit" /></PrivateRoute>} />
         <Route path="/certificados" element={<PrivateRoute><CertificatesPage /></PrivateRoute>} />
         <Route path="/certificados/novo" element={<PrivateRoute><CertificateFormPage /></PrivateRoute>} />
+        <Route path="/certificados/:id/editar" element={<PrivateRoute><CertificateFormPage mode="edit" /></PrivateRoute>} />
         <Route path="/suporte" element={<PrivateRoute><SupportPage /></PrivateRoute>} />
       </Route>
 

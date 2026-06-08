@@ -129,14 +129,20 @@ export function PeopleManagementPage() {
             <div className="people-grid">
               {filteredPeople.map((person) => (
                 <article className="person-card" key={person.id}>
-                  <img src={getPersonAvatar(person)} alt={getPersonName(person)} />
+                  <img
+                    src={getPersonAvatar(person)}
+                    alt={getPersonName(person)}
+                    onError={(event) => {
+                      event.currentTarget.src = getAssetUrl('avatar-placeholder.png');
+                    }}
+                  />
                   <div>
                     <span>{t('responsibleLabel')}</span>
                     <h3>{getPersonName(person)}</h3>
                     <p>{t('personLinked')}</p>
                   </div>
                   <div className="person-actions">
-                    <Link to={`/responsaveis/novo`} title={t('editResponsible')}>
+                    <Link to={`/responsaveis/${person.id}/editar`} title={t('editResponsible')}>
                       <Pencil size={17} />
                     </Link>
                     <button type="button" title={t('deleteResponsible')} onClick={() => setPersonToDelete(person)}>

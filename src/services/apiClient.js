@@ -1,40 +1,35 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL || '';
+const configuredAssetBaseUrl = import.meta.env.VITE_API_ASSET_BASE_URL || '';
 
-export async function request(path, options = {}) {
-  const token = localStorage.getItem('authToken');
-  
-  const headers = {
-    ...options.headers,
-  };
+function trimTrailingSlash(value) {
+  return value.replace(/\/+$/, '');
+}
 
-  // Adicionar Authorization header se houver token
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+function getApiBaseUrl() {
+  const baseUrl = trimTrailingSlash(configuredBaseUrl);
+
+  if (!baseUrl) {
+    return '/api';
   }
 
-  // Adicionar Content-Type apenas se não for FormData
-  if (!(options.body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
+  return baseUrl.endsWith('/api') ? baseUrl : `${baseUrl}/api`;
+}
+
+const API_BASE_URL = getApiBaseUrl();
+const API_ASSET_BASE_URL = configuredAssetBaseUrl
+  ? trimTrailingSlash(configuredAssetBaseUrl)
+  : API_BASE_URL.replace(/\/api$/, '');
+
+function buildUrl(path) {
+  if (/^https?:\/\//i.test(path)) {
+    return path;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${API_BASE_URL}${normalizedPath}`;
+}
 
-  // Tratar resposta
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const errorMessage = errorData.mensagem || errorData.message || `Erro na API: ${response.status}`;
-    
-    const error = new Error(errorMessage);
-    error.status = response.status;
-    error.data = errorData;
-    throw error;
-  }
-
-  // Tentar parsear JSON
-  const text = await response.text();
+function parseJson(text) {
   if (!text) {
     return null;
   }
@@ -44,4 +39,73 @@ export async function request(path, options = {}) {
   } catch {
     return text;
   }
+}
+
+function getErrorMessage(errorData, status) {
+  if (Array.isArray(errorData)) {
+    return errorData.join('\n');
+  }
+
+  if (errorData?.errors && typeof errorData.errors === 'object') {
+    return Object.values(errorData.errors).flat().join('\n');
+  }
+
+  return (
+    errorData?.mensagem ||
+    errorData?.message ||
+    errorData?.title ||
+    `Erro na API: ${status}`
+  );
+}
+
+export function getApiAssetUrl(path) {
+  if (!path || /^https?:\/\//i.test(path) || path.startsWith('blob:') || path.startsWith('data:')) {
+    return path || '';
+  }
+
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${API_ASSET_BASE_URL}${normalizedPath}`;
+}
+
+export async function request(path, options = {}) {
+  const { skipAuth = false, ...fetchOptions } = options;
+  const token = localStorage.getItem('authToken');
+  
+  const headers = {
+    ...fetchOptions.headers,
+  };
+
+  // Adicionar Authorization header se houver token
+  if (token && !skipAuth) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  // Adicionar Content-Type apenas se não for FormData
+  if (fetchOptions.body && !(fetchOptions.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await fetch(buildUrl(path), {
+    ...fetchOptions,
+    headers,
+  });
+
+  // Tratar resposta
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    const errorData = parseJson(errorText);
+    const errorMessage =
+      response.status === 401
+        ? 'Sessão expirada ou não autorizada. Faça login novamente.'
+        : getErrorMessage(errorData, response.status);
+    
+    const error = new Error(errorMessage);
+    error.status = response.status;
+    error.data = errorData;
+    throw error;
+  }
+
+  // Tentar parsear JSON
+  const text = await response.text();
+  return parseJson(text);
 }
